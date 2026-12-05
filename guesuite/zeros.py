@@ -3,6 +3,7 @@ Zero finding utilities for real-valued signals.
 '''
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Callable, List, Tuple, Optional
 
@@ -20,21 +21,28 @@ class ZeroScanConfig:
 
 
 def bracket_zeros(f: Callable[[float], float], cfg: ZeroScanConfig) -> List[Tuple[float, float]]:
+    if not math.isfinite(cfg.dt) or cfg.dt <= 0:
+        raise ValueError("dt must be finite and positive")
+    if not (math.isfinite(cfg.t_min) and math.isfinite(cfg.t_max) and cfg.t_min <= cfg.t_max):
+        raise ValueError("scan endpoints must be finite and ordered")
+    if cfg.max_zeros is not None and cfg.max_zeros < 0:
+        raise ValueError("max_zeros must be nonnegative")
+    if cfg.max_zeros == 0:
+        return []
+
     t = cfg.t_min
     fa = mp.mpf(f(t))
-    brackets: List[Tuple[float, float]] = []
-    while t < cfg.t_max:
+    brackets = [(t, t)] if fa == 0 else []
+    while t < cfg.t_max and (cfg.max_zeros is None or len(brackets) < cfg.max_zeros):
         t2 = min(cfg.t_max, t + cfg.dt)
+        if t2 <= t:
+            raise ValueError("dt is too small to advance the grid at this height")
         fb = mp.mpf(f(t2))
-        if fa == 0:
-            brackets.append((t, t))
-        elif fb == 0:
+        if fb == 0:
             brackets.append((t2, t2))
         elif fa * fb < 0:
             brackets.append((t, t2))
         t, fa = t2, fb
-        if cfg.max_zeros is not None and len(brackets) >= cfg.max_zeros:
-            break
     return brackets
 
 
@@ -64,15 +72,6 @@ def refine_root_bisect(f: Callable[[float], float], a: float, b: float, cfg: Zer
 
 
 def find_zeros(f: Callable[[float], float], cfg: ZeroScanConfig) -> List[float]:
-    brackets = bracket_zeros(f, cfg)
-    zeros: List[float] = []
-    for a, b in brackets:
-        try:
-            z = refine_root_bisect(f, a, b, cfg)
-            if not zeros or abs(z - zeros[-1]) > max(cfg.dt, 1e-6):
-                zeros.append(z)
-        except Exception:
-            continue
-        if cfg.max_zeros is not None and len(zeros) >= cfg.max_zeros:
-            break
-    return zeros
+    # Endpoints are emitted once, and sign-change brackets have disjoint
+    # interiors. Neighbouring brackets may contain roots much closer than dt.
+    return [refine_root_bisect(f, a, b, cfg) for a, b in bracket_zeros(f, cfg)]
