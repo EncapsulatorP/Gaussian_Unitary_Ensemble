@@ -81,25 +81,27 @@ def main():
             encoding="utf-8"
         )
 
+        n = summary["n"]
         report[name] = {
             "scan": {"t_min": args.t_min, "t_max": args.t_max, "dt": args.dt, "max_zeros": args.max_zeros},
             "p_max": args.p_max,
             "k_max": args.k_max,
             "zeros_found": len(zeros),
             "spacing_summary": {
-                "n": summary["n"],
-                "mean": summary["mean"],
-                "var": summary["var"],
-                "r_mean": summary["r_mean"],
-                "ks_poisson_D": summary["ks_poisson"][0],
-                "ks_poisson_p": summary["ks_poisson"][1],
-                "ks_gue_D": summary["ks_gue"][0],
-                "ks_gue_p": summary["ks_gue"][1],
+                "n": n,
+                "mean": summary["mean"] if n else None,
+                "var": summary["var"] if n else None,
+                "r_mean": summary["r_mean"] if n >= 2 else None,
+                "ks_poisson_D": summary["ks_poisson"][0] if n else None,
+                "ks_poisson_p": summary["ks_poisson"][1] if n else None,
+                "ks_gue_D": summary["ks_gue"][0] if n else None,
+                "ks_gue_p": summary["ks_gue"][1] if n else None,
             },
         }
 
-    (outdir / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(json.dumps(report, indent=2))
+    payload = json.dumps(report, indent=2, allow_nan=False)
+    (outdir / "summary.json").write_text(payload, encoding="utf-8")
+    print(payload)
 
 
 if __name__ == "__main__":
