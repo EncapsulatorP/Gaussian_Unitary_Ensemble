@@ -39,7 +39,10 @@ python3 run_full_experiment.py --t-min 10 --t-max 200 --dt 0.02 --max-zeros 120 
 
 Outputs go to `out_gue/` by default:
 - `zeros_<model>.csv` — zero locations `t`
-- `summary.json` — metrics per model
+- `summary.json` — metrics per model. Empty spacing samples have `n: 0` and
+  `null` metrics. The mean adjacent-spacing ratio requires at least two spacings.
+
+Run the bounded scanner and report checks with `python3 -m unittest discover -s tests`.
 
 ### CLI options (most useful)
 - `--t-min`, `--t-max`, `--dt`, `--max-zeros` — scan window + resolution
